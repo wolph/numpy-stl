@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file. A file that is shorter than its header says still loads the
   triangles it holds, and input from memory or a pipe still raises
   `ValueError`.
+- `from_ply_file()` and `read_ply()` no longer size their requests by the
+  element counts and list lengths in the file. A PLY file of 161 bytes that
+  claims 40,000,000 vertices requested 458 MB, and nothing capped the count.
+  The reader now allocates as the data arrives. A count that no file can
+  hold, such as `element vertex 1000000000000000000`, raises `ValueError`
+  with "Unexpected EOF" like any other short file, where it raised
+  `OverflowError` for binary files and a NumPy size error for ASCII files.
 
 ### Changed
 - `save_ply()` and `write_ply()` deduplicate the vertices in chunks and
