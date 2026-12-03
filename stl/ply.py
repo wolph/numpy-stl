@@ -7,6 +7,7 @@ binary reader is implemented (Task 3).
 
 from __future__ import annotations
 
+import operator
 import struct
 from typing import IO, Any
 
@@ -32,6 +33,13 @@ _PLY_TYPES: dict[str, tuple[str, type[Any], int]] = {
     'double': ('d', np.float64, 8),
     'float64': ('d', np.float64, 8),
 }
+
+# Element counts and list lengths come from the file, so neither may
+# decide how much memory is asked for before the data has arrived.
+#: Largest number of bytes requested from a file in one read.
+_READ_STEP: int = 1 << 20
+#: Number of ASCII vertex rows the vertex array starts with.
+_VERTEX_STEP: int = 1 << 16
 
 
 class _Property:
@@ -183,6 +191,26 @@ def _find_xyz_indices(
     return xi, yi, zi
 
 
+def _read(fh: IO[bytes], size: int) -> bytes | bytearray:
+    """Read ``size`` bytes, or fewer when the file ends first.
+
+    A buffered file allocates ``size`` bytes before it reads, and
+    ``size`` is a count from the file multiplied out. Anything above
+    ``_READ_STEP`` is therefore read in steps, so the memory in use
+    follows the bytes that arrived.
+    """
+    if size <= _READ_STEP:
+        return fh.read(size)
+
+    data: bytearray = bytearray()
+    while len(data) < size:
+        chunk: bytes = fh.read(min(_READ_STEP, size - len(data)))
+        if not chunk:
+            break
+        data += chunk
+    return data
+
+
 def _element_row_size(element: _Element) -> int:
     """Return the fixed byte size of one binary row of an element.
 
@@ -209,7 +237,7 @@ def _skip_element_rows(fh: IO[bytes], element: _Element) -> None:
             ends before all rows are consumed.
     """
     size = element.count * _element_row_size(element)
-    if len(fh.read(size)) != size:
+    if len(_read(fh, size)) != size:
         raise ValueError(f'Unexpected EOF skipping element {element.name!r}')
 
 
@@ -241,8 +269,10 @@ def _read_ascii(
     # its count value sits at this field offset.
     list_index = _find_face_list_index(face_elem)
 
-    # Read all elements in order
-    vertices = np.empty((vertex_elem.count, 3), dtype=np.float32)
+    # Read all elements in order. The vertex array grows with the rows
+    # that arrive and ends at the count of the header.
+    vertex_count: int = vertex_elem.count
+    vertices = np.empty((min(vertex_count, _VERTEX_STEP), 3), dtype=np.float32)
     faces: list[list[int]] = []
 
     for elem in elements:
@@ -256,6 +286,8 @@ def _read_ascii(
             parts = line.split()
 
             if elem is vertex_elem:
+                if row_idx == len(vertices):
+                    vertices = _grow_vertices(vertices, vertex_count)
                 vertices[row_idx] = [
                     float(parts[xi]),
                     float(parts[yi]),
@@ -270,8 +302,17 @@ def _read_ascii(
     return vertices, faces
 
 
+def _grow_vertices(vertices: np.ndarray, count: int) -> np.ndarray:
+    """Return ``vertices`` with room for twice the rows, at most ``count``."""
+    grown: np.ndarray = np.empty(
+        (min(count, 2 * len(vertices)), 3), dtype=np.float32
+    )
+    grown[: len(vertices)] = vertices
+    return grown
+
+
 def _read_binary_vertices(
-    raw: bytes,
+    raw: bytes | bytearray,
     vertex_elem: _Element,
     endian: str,
     xi: int,
@@ -317,8 +358,12 @@ def _read_binary_faces(
                 count_raw = fh.read(count_size)
                 if len(count_raw) != count_size:
                     raise ValueError('Unexpected EOF reading face')
-                n = struct.unpack(endian + count_fmt_char, count_raw)[0]
-                item_raw = fh.read(n * item_size)
+                # A list count declared as float or double is refused
+                # with TypeError here, whatever its value.
+                n = operator.index(
+                    struct.unpack(endian + count_fmt_char, count_raw)[0]
+                )
+                item_raw = _read(fh, n * item_size)
                 if len(item_raw) != n * item_size:
                     raise ValueError('Unexpected EOF reading face indices')
                 if prop is list_prop:
@@ -378,7 +423,7 @@ def _read_binary(
     # Compute vertex row size for bulk read.
     vertex_size = _element_row_size(vertex_elem)
     n_verts = vertex_elem.count
-    raw = fh.read(n_verts * vertex_size)
+    raw = _read(fh, n_verts * vertex_size)
     if len(raw) != n_verts * vertex_size:
         raise ValueError('Unexpected EOF reading vertex data')
 
