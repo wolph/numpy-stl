@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Loading a binary STL file no longer lets the triangle count in the header
+  decide how much memory is requested. `np.fromfile` allocates room for the
+  count before it reads, so a file of 84 bytes that claims 99,999,999
+  triangles requested 4.7 GB, and more under `python -O`, where the
+  `MAX_COUNT` check is gone. The count is now capped by the size of the
+  file. A file that is shorter than its header says still loads the
+  triangles it holds, and input from memory or a pipe still raises
+  `ValueError`.
+
 ### Changed
 - `save_ply()` and `write_ply()` deduplicate the vertices in chunks and
   keep the face indices in a NumPy array, contributed by @dexhunter in
