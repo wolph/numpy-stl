@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+  - family-names: "van Hattem"
+    given-names: "Rick"
+    orcid: "https://orcid.org/0000-0001-6992-7937"
+title: "numpy-stl"
+abstract: >-
+  Simple library to make working with STL files (and 3D objects in general)
+  fast and easy. Due to all operations heavily relying on numpy this is one
+  of the fastest STL editing libraries for Python available.
+version: "4.1.4"
+date-released: "2026-11-13"
+url: "https://github.com/wolph/numpy-stl"
+repository-code: "https://github.com/wolph/numpy-stl"
+license: "BSD-3-Clause"
+keywords:
+  - stl
+  - 3d
+  - numpy
+  - python
