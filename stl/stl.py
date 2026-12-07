@@ -1,3 +1,4 @@
+import codecs
 import datetime as dt
 import enum
 import io
@@ -159,8 +160,10 @@ class BaseStl(base.BaseMesh):
         if isinstance(header, str):  # pragma: no branch
             header = b(header)
 
+        ascii_header = header.removeprefix(codecs.BOM_UTF8)
+
         if mode is AUTOMATIC:
-            if header.lstrip().lower().startswith(b'solid'):
+            if ascii_header.lstrip().lower().startswith(b'solid'):
                 try:
                     name, data = cls._load_ascii(fh, header, speedups=speedups)
                 except RuntimeError as exception:
