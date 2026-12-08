@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MAX_COUNT` check is gone. The count is now capped by the size of the
   file. A file that is shorter than its header says still loads the
   triangles it holds, and input from memory or a pipe still raises
-  `ValueError`.
+  `ValueError`. Reported by @hnwg.
 - `from_ply_file()` and `read_ply()` no longer size their requests by the
   element counts and list lengths in the file. A PLY file of 161 bytes that
   claims 40,000,000 vertices requested 458 MB, and nothing capped the count.
