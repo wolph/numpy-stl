@@ -14,7 +14,8 @@ _RELS = """<?xml version="1.0" encoding="UTF-8"?>
 </Relationships>"""
 
 _MODEL_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
-<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+ xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">
  <resources>
   <object id="1" type="model">
    <mesh>
@@ -137,4 +138,69 @@ def test_3mf_triangle_index_out_of_range(tmp_path, bad_index):
         triangles=f'<triangle v1="0" v2="1" v3="{bad_index}"/>',
     )
     with pytest.raises(ValueError, match='index'):
+        list(mesh.Mesh.from_3mf_file(filename))
+
+
+@pytest.mark.parametrize(
+    'attribute',
+    [
+        # PrusaSlicer stores painting per triangle as hexadecimal digits.
+        'slic3rpe:mmu_segmentation="0C"',
+        'slic3rpe:custom_supports="4C"',
+        'slic3rpe:custom_seam="8"',
+        # Materials extension property indices.
+        'pid="1" p1="0"',
+    ],
+)
+def test_3mf_triangle_extension_attributes_are_ignored(tmp_path, attribute):
+    # Values that are not decimal integers, such as "0C", used to raise
+    # ValueError: invalid literal for int() with base 10.
+    filename = _make_3mf(
+        tmp_path,
+        triangles=f'<triangle v1="0" v2="1" v3="2" {attribute}/>',
+    )
+    meshes = list(mesh.Mesh.from_3mf_file(filename))
+
+    assert np.allclose(
+        meshes[0].vectors[0],
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+    )
+
+
+def test_3mf_vertex_extension_attributes_are_ignored(tmp_path):
+    # Any non-numeric attribute used to raise ValueError: could not
+    # convert string to float.
+    filename = _make_3mf(
+        tmp_path,
+        vertices=(
+            '<vertex x="0" y="0" z="0" note="origin"/>'
+            '<vertex x="1" y="0" z="0"/>'
+            '<vertex x="0" y="1" z="0"/>'
+        ),
+    )
+    meshes = list(mesh.Mesh.from_3mf_file(filename))
+
+    assert np.allclose(
+        meshes[0].vectors[0],
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+    )
+
+
+@pytest.mark.parametrize(
+    ('vertices', 'triangles'),
+    [
+        (_GOOD_VERTICES, '<triangle v1="0" v2="1" v3="two"/>'),
+        (
+            (
+                '<vertex x="0" y="0" z="zero"/>'
+                '<vertex x="1" y="0" z="0"/>'
+                '<vertex x="0" y="1" z="0"/>'
+            ),
+            _GOOD_TRIANGLES,
+        ),
+    ],
+)
+def test_3mf_malformed_numbers_still_raise(tmp_path, vertices, triangles):
+    filename = _make_3mf(tmp_path, vertices=vertices, triangles=triangles)
+    with pytest.raises(ValueError):
         list(mesh.Mesh.from_3mf_file(filename))
