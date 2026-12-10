@@ -100,13 +100,18 @@ def _ensure_seekable(fh: IO[Any], mode: Mode = AUTOMATIC) -> IO[Any]:
 
 
 def _3mf_index(
-    attributes: dict[str, int],
+    attributes: 'dict[str, str]',
     key: str,
     vertices: 'list[list[float]]',
 ) -> int:
-    """Validate and return a triangle vertex index from a 3MF file."""
+    """Validate and return a triangle vertex index from a 3MF file.
+
+    Only ``key`` is converted. Other attributes of the triangle, such
+    as the hexadecimal ``slic3rpe:mmu_segmentation`` painting data that
+    PrusaSlicer writes, are not indices and are left alone.
+    """
     try:
-        index: int = attributes[key]
+        index = int(attributes[key])
     except KeyError as exception:
         raise ValueError(
             f'Triangle is missing attribute {key!r}'
@@ -787,12 +792,17 @@ class BaseStl(base.BaseMesh):
                         if tag.endswith('vertices'):
                             # Collect all the vertices
                             for vertice in element:
-                                a = {
-                                    k: float(v)
-                                    for k, v in vertice.attrib.items()
-                                }
+                                # Only x, y and z are coordinates; other
+                                # attributes may come from extensions.
+                                a = vertice.attrib
                                 try:
-                                    vertices.append([a['x'], a['y'], a['z']])
+                                    vertices.append(
+                                        [
+                                            float(a['x']),
+                                            float(a['y']),
+                                            float(a['z']),
+                                        ]
+                                    )
                                 except KeyError as exception:
                                     raise ValueError(
                                         f'Vertex in {filename} is missing '
@@ -802,10 +812,7 @@ class BaseStl(base.BaseMesh):
                         elif tag.endswith('triangles'):  # pragma: no branch
                             # Map the triangles to the vertices and collect
                             for triangle in element:
-                                a = {
-                                    k: int(v)
-                                    for k, v in triangle.attrib.items()
-                                }
+                                a = triangle.attrib
                                 triangles.append(
                                     [
                                         vertices[
