@@ -99,6 +99,25 @@ def _ensure_seekable(fh: IO[Any], mode: Mode = AUTOMATIC) -> IO[Any]:
     return io.BytesIO(b(fh.read()))
 
 
+def _is_whitespace_only(fh: IO[bytes]) -> bool:
+    """Return True when the rest of a seekable stream is whitespace.
+
+    ``from_multi_file`` checks this after each solid: blank lines after
+    the last ``endsolid`` are not another solid, but parsing them used to
+    raise ``RuntimeError`` instead of ending the iteration.
+    """
+    position = fh.tell()
+    try:
+        while True:
+            chunk = fh.read(BUFFER_SIZE)
+            if not chunk:
+                return True
+            if chunk.strip():
+                return False
+    finally:
+        fh.seek(position)
+
+
 def _3mf_index(
     attributes: dict[str, int],
     key: str,
@@ -680,6 +699,8 @@ class BaseStl(base.BaseMesh):
                     speedups=speedups,
                     **kwargs,
                 )
+                if _is_whitespace_only(fh):
+                    break
                 raw_data = cls.load(fh, mode=ASCII, speedups=speedups)
 
         finally:
