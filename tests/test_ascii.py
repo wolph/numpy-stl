@@ -286,3 +286,43 @@ def test_ascii_reader_handles_many_blank_lines(speedups):
         speedups=False,
     )
     assert len(loaded.data) == 1
+
+
+@pytest.mark.parametrize(
+    'content',
+    [
+        (
+            b'solid tab_test\n'
+            b'  facet\tnormal\t0 0 1\n'
+            b'    outer\tloop\n'
+            b'      vertex 0 0 0\n'
+            b'      vertex 1 0 0\n'
+            b'      vertex 0 1 0\n'
+            b'    endloop\n'
+            b'  endfacet\n'
+            b'endsolid tab_test\n'
+        ),
+        (
+            b'solid multispace_test\n'
+            b'  facet   normal   0  0  1\n'
+            b'    outer   loop\n'
+            b'      vertex  0  0  0\n'
+            b'      vertex  1  0  0\n'
+            b'      vertex  0  1  0\n'
+            b'    endloop\n'
+            b'  endfacet\n'
+            b'end   solid multispace_test\n'
+        ),
+    ],
+)
+def test_ascii_keyword_whitespace(content, speedups):
+    loaded = mesh.Mesh.from_file(
+        'whitespace.stl',
+        fh=io.BytesIO(content),
+        speedups=speedups,
+    )
+    assert len(loaded.data) == 1
+    assert np.allclose(loaded.normals[0], [0.0, 0.0, 1.0])
+    assert np.allclose(loaded.v0[0], [0.0, 0.0, 0.0])
+    assert np.allclose(loaded.v1[0], [1.0, 0.0, 0.0])
+    assert np.allclose(loaded.v2[0], [0.0, 1.0, 0.0])

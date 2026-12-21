@@ -282,9 +282,15 @@ class BaseStl(base.BaseMesh):
                 line = raw_line.lower()
 
             if prefix:
-                if line.startswith(prefix):
-                    values = line.replace(prefix, b(''), 1).strip().split()
-                elif line.startswith((b('endsolid'), b('end solid'))):
+                norm_line = b(' ').join(line.split())
+                norm_prefix = b(' ').join(prefix.split())
+                if norm_line.startswith(norm_prefix):
+                    values = (
+                        norm_line.replace(norm_prefix, b(''), 1)
+                        .strip()
+                        .split()
+                    )
+                elif norm_line.startswith((b('endsolid'), b('end solid'))):
                     # go back to the beginning of new solid part
                     size_unprocessedlines = (
                         sum(len(line) + 1 for line in lines) - 1
@@ -327,12 +333,18 @@ class BaseStl(base.BaseMesh):
             # buffer and/or StringIO does not work.
             try:
                 normals = cast('list[float]', get('facet normal'))
-                assert cast('bytes', get()).lower() == b('outer loop')
+                assert b(' ').join(cast('bytes', get()).lower().split()) == b(
+                    'outer loop'
+                )
                 v0 = cast('bytes', get('vertex'))
                 v1 = cast('bytes', get('vertex'))
                 v2 = cast('bytes', get('vertex'))
-                assert cast('bytes', get()).lower() == b('endloop')
-                assert cast('bytes', get()).lower() == b('endfacet')
+                assert b(' ').join(cast('bytes', get()).lower().split()) == b(
+                    'endloop'
+                )
+                assert b(' ').join(cast('bytes', get()).lower().split()) == b(
+                    'endfacet'
+                )
                 attrs = 0
                 yield (normals, (v0, v1, v2), attrs)
             except AssertionError as e:  # pragma: no cover  # noqa: PERF203
