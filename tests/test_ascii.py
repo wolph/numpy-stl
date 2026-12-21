@@ -286,3 +286,24 @@ def test_ascii_reader_handles_many_blank_lines(speedups):
         speedups=False,
     )
     assert len(loaded.data) == 1
+
+
+def test_utf8_bom_ascii_file(tmpdir, speedups):
+    content = (
+        b'solid bom\n'
+        b'facet normal 0 0 1\n'
+        b'  outer loop\n'
+        b'    vertex 0 0 0\n'
+        b'    vertex 1 0 0\n'
+        b'    vertex 0 1 0\n'
+        b'  endloop\n'
+        b'endfacet\n'
+        b'endsolid bom\n'
+    )
+    tmp_file = tmpdir.join('bom.stl')
+    tmp_file.write_binary(b'\xef\xbb\xbf' + content)
+
+    loaded = mesh.Mesh.from_file(str(tmp_file), speedups=speedups)
+
+    assert len(loaded.data) == 1
+    assert loaded.vectors.tolist() == [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]]
