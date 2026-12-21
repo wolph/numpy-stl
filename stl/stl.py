@@ -2,6 +2,7 @@ import datetime as dt
 import enum
 import io
 import os
+import stat
 import struct
 import zipfile
 from collections.abc import Generator
@@ -97,6 +98,29 @@ def _ensure_seekable(fh: IO[Any], mode: Mode = AUTOMATIC) -> IO[Any]:
     if seekable is not None and seekable():
         return fh
     return io.BytesIO(b(fh.read()))
+
+
+def _fromfile_count(fh: IO[Any], count: int, itemsize: int) -> int:
+    """Limit a record count from a file header to what the file can hold.
+
+    ``np.fromfile`` allocates room for ``count`` records before it reads,
+    so a count taken from an untrusted header has to be capped by the size
+    of the file. Only a regular file has a size to go by. The count is
+    returned unchanged for a handle without a file descriptor, such as
+    ``io.BytesIO``, and for a pipe: ``np.fromfile`` refuses both before
+    it allocates.
+    """
+    try:
+        status: os.stat_result = os.fstat(fh.fileno())
+    except (AttributeError, OSError, ValueError):
+        return count
+
+    if not stat.S_ISREG(status.st_mode):
+        return count
+
+    # One record more than fits, so a count beyond the end of the file
+    # still makes the read run into that end, as it did uncapped.
+    return min(count, status.st_size // itemsize + 1)
 
 
 def _3mf_index(
@@ -232,9 +256,15 @@ class BaseStl(base.BaseMesh):
 
         name = header.strip()
 
-        # Read the rest of the binary data
+        # Read the rest of the binary data. Only the count for fromfile
+        # is capped: frombuffer checks the count against the bytes it is
+        # given and raises for a short buffer.
         try:
-            return name, np.fromfile(fh, dtype=cls.dtype, count=count)
+            return name, np.fromfile(
+                fh,
+                dtype=cls.dtype,
+                count=_fromfile_count(fh, count, cls.dtype.itemsize),
+            )
         except io.UnsupportedOperation:
             data = np.frombuffer(fh.read(), dtype=cls.dtype, count=count)
             # Copy to make the buffer writable
