@@ -497,6 +497,33 @@ class TestPlyHelpers:
 
         assert b'obj_info triangle\n' in fh.getvalue()
 
+    @pytest.mark.parametrize(
+        ('name', 'written'),
+        [
+            ('Würfel', 'W?rfel'),
+            ('Würfel'.encode(), 'W??rfel'),
+            (b'COLOR=\xff\n\x00\xff', 'COLOR=????'),
+            ('two\nlines', 'two?lines'),
+            ('two\r\nlines', 'two??lines'),
+        ],
+        ids=['str', 'utf8-bytes', 'binary-stl-color', 'lf', 'crlf'],
+    )
+    def test_save_ply_with_unprintable_name(self, name, written):
+        triangle = mesh.Mesh(_triangle_mesh_data(), name=name)
+        fh = io.BytesIO()
+
+        triangle.save_ply('ignored.ply', fh=fh)
+
+        header = fh.getvalue().split(b'end_header\n')[0].split(b'\n')
+        assert header[2:4] == [
+            f'obj_info {written}'.encode(),
+            b'element vertex 3',
+        ]
+        fh.seek(0)
+        reloaded = mesh.Mesh.from_ply_file('ignored.ply', fh=fh)
+        assert reloaded.name == written
+        np.testing.assert_array_equal(reloaded.vectors, triangle.vectors)
+
     def test_write_ply_omits_object_name_when_none_is_given(self):
         fh = io.BytesIO()
 

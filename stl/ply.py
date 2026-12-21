@@ -538,7 +538,8 @@ def write_ply(
     Args:
         fh: Binary file handle.
         data: Mesh.dtype structured array.
-        name: Optional object name.
+        name: Optional object name. Each character outside printable
+            ASCII, line breaks included, is written as ``?``.
         mode: 'ascii', 'binary_little_endian', or
               'binary_big_endian'.
     """
@@ -559,6 +560,7 @@ def write_ply(
         f'format {mode} 1.0',
     ]
     if name:
+        name = ''.join(c if ' ' <= c <= '~' else '?' for c in name)
         lines.append(f'obj_info {name}')
     lines.extend(
         [
