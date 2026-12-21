@@ -22,14 +22,10 @@ from python_utils import logger
 
 if TYPE_CHECKING:  # pragma: no cover
     from types import EllipsisType
-    from typing import Protocol, TypeAlias
+    from typing import TypeAlias
 
     # this won't be changing anytime soon, so safe to import here
     from numpy._typing import _ArrayLikeFloat_co, _ArrayLikeInt_co
-
-    # pyrefly: ignore[invalid-inheritance]
-    class _Logged(logger.LoggerProtocol, Protocol):  # pragma: no cover
-        logger: logging.Logger
 
     _Dedupe: TypeAlias = 'RemoveDuplicates | int'
     _ToAxis: TypeAlias = npt.NDArray[np.integer] | abc.Sequence[int]
@@ -132,7 +128,7 @@ class RemoveDuplicates(enum.Enum):
             return cls.NONE
 
 
-_LoggedT = TypeVar('_LoggedT', bound='_Logged')
+_LoggedT = TypeVar('_LoggedT', bound=logger.Logged)
 
 
 def logged(class_: type[_LoggedT]) -> type[_LoggedT]:
