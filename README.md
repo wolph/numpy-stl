@@ -245,6 +245,26 @@ If your company funds its dependencies, this package is on
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/wolph_gh)
 
+## Citation
+
+If you use numpy-stl in your research, please cite it as:
+
+```bibtex
+@book{numpy_stl,
+  title={Numpy STL},
+  author={van Hattem, Rick},
+  year={2016},
+  publisher={Wolph},
+  abstract={Simple library to make working with STL files (and 3D objects in general) fast and easy.
+
+  Due to all operations heavily relying on numpy this is one of the fastest STL editing libraries for Python available.},
+}
+```
+
+A machine-readable [CITATION.cff](CITATION.cff) is also provided, so you can
+use the "Cite this repository" button on GitHub to export the citation in
+BibTeX or APA format.
+
 ## License
 
 BSD-3-Clause
